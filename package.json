@@ -1,0 +1,6 @@
+{
+  "name": "survey-insights-automation",
+  "private": true,
+  "scripts": { "test": "node --test tests/*.test.js", "push": "clasp push" },
+  "license": "MIT"
+}
