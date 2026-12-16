@@ -211,7 +211,64 @@ function suggestCharts(rows, focusBrand) {
   return s;
 }
 
+/**
+ * Groups issues by sheet cell so a cell with two problems keeps both messages
+ * (a sheet note holds one text) and is colored by its worst severity.
+ * Returns [{row, field, severity, note}] in row order.
+ */
+function cellNotes(issues) {
+  var byCell = {}, order = [];
+  issues.forEach(function (i) {
+    var k = i.row + '|' + i.field;
+    if (!byCell[k]) { byCell[k] = { row: i.row, field: i.field, severity: i.severity, messages: [] }; order.push(k); }
+    var c = byCell[k];
+    if (i.severity === 'error') c.severity = 'error';
+    c.messages.push(i.severity + ': ' + i.message);
+  });
+  return order.map(function (k) {
+    var c = byCell[k];
+    return { row: c.row, field: c.field, severity: c.severity, note: c.messages.join('\n') };
+  });
+}
+
+/** Prompt for the optional AI summary. Only computed insights go in, never raw rows. */
+function buildNarrativePrompt(insights, brand) {
+  return 'You write for a client presentation. Turn these computed survey insights about ' + brand +
+    ' into 3 short bullets for an executive. Use only the numbers given; do not add new numbers or causes.' +
+    ' Mark non-significant changes as stable.\n\n' + JSON.stringify(insights);
+}
+
+/**
+ * Reads a Gemini generateContent response defensively. Returns {ok: true, text}
+ * or {ok: false, error} for: HTTP errors, non-JSON bodies, prompts blocked by
+ * safety filters (promptFeedback.blockReason), no candidates, a finishReason
+ * other than STOP (SAFETY, MAX_TOKENS, RECITATION...) and empty text.
+ */
+function parseGeminiResponse(status, body) {
+  var json;
+  try { json = JSON.parse(body); } catch (e) { json = null; }
+  if (status !== 200) {
+    var detail = json && json.error && json.error.message ? ': ' + json.error.message : '';
+    return { ok: false, error: 'HTTP ' + status + detail };
+  }
+  if (!json) return { ok: false, error: 'response is not JSON' };
+  if (json.promptFeedback && json.promptFeedback.blockReason) {
+    return { ok: false, error: 'prompt blocked (' + json.promptFeedback.blockReason + ')' };
+  }
+  var c = json.candidates && json.candidates[0];
+  if (!c) return { ok: false, error: 'no candidates in response' };
+  if (c.finishReason && c.finishReason !== 'STOP') {
+    return { ok: false, error: 'generation stopped early (finishReason ' + c.finishReason + ')' };
+  }
+  var parts = (c.content && c.content.parts) || [];
+  var text = parts.filter(function (p) { return typeof p.text === 'string' && !p.thought; })
+    .map(function (p) { return p.text; }).join('').trim();
+  if (!text) return { ok: false, error: 'empty text in response' };
+  return { ok: true, text: text };
+}
+
 if (typeof module !== 'undefined') {
   module.exports = { CONFIG: CONFIG, normalizeRows: normalizeRows, validateRows: validateRows,
-    buildInsights: buildInsights, isSignificant: isSignificant, suggestCharts: suggestCharts };
+    buildInsights: buildInsights, isSignificant: isSignificant, suggestCharts: suggestCharts,
+    cellNotes: cellNotes, buildNarrativePrompt: buildNarrativePrompt, parseGeminiResponse: parseGeminiResponse };
 }

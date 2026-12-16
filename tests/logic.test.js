@@ -126,3 +126,46 @@ test('weighting: effective_base is validated', () => {
     'error effective base must be a positive number',
   ]);
 });
+
+test('cellNotes: two problems on one cell keep both messages, worst severity wins', () => {
+  const notes = L.cellNotes([
+    { row: 46, severity: 'warning', field: 'pct', message: 'preference above consideration' },
+    { row: 46, severity: 'warning', field: 'pct', message: 'jump of 18.1 pts' },
+    { row: 7, severity: 'warning', field: 'pct', message: 'a' },
+    { row: 7, severity: 'error', field: 'pct', message: 'b' },
+  ]);
+  assert.deepEqual(notes, [
+    { row: 46, field: 'pct', severity: 'warning', note: 'warning: preference above consideration\nwarning: jump of 18.1 pts' },
+    { row: 7, field: 'pct', severity: 'error', note: 'warning: a\nerror: b' },
+  ]);
+});
+
+const ok = text => JSON.stringify({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text }] } }] });
+
+test('parseGeminiResponse: joins text parts and skips thought parts', () => {
+  const body = JSON.stringify({ candidates: [{ finishReason: 'STOP', content: { parts: [
+    { text: 'thinking...', thought: true }, { text: '- a\n' }, { text: '- b' }] } }] });
+  assert.deepEqual(L.parseGeminiResponse(200, body), { ok: true, text: '- a\n- b' });
+  assert.deepEqual(L.parseGeminiResponse(200, ok(' - x ')), { ok: true, text: '- x' });
+});
+
+test('parseGeminiResponse: every failure mode becomes {ok:false, error}', () => {
+  const cases = [
+    [400, JSON.stringify({ error: { code: 400, message: 'API key not valid' } }), 'HTTP 400: API key not valid'],
+    [503, 'Service Unavailable', 'HTTP 503'],
+    [200, '<html>', 'response is not JSON'],
+    [200, JSON.stringify({ promptFeedback: { blockReason: 'SAFETY' } }), 'prompt blocked (SAFETY)'],
+    [200, JSON.stringify({ candidates: [] }), 'no candidates in response'],
+    [200, JSON.stringify({ candidates: [{ finishReason: 'SAFETY' }] }), 'generation stopped early (finishReason SAFETY)'],
+    [200, JSON.stringify({ candidates: [{ finishReason: 'MAX_TOKENS', content: { parts: [{ text: '- half' }] } }] }), 'generation stopped early (finishReason MAX_TOKENS)'],
+    [200, JSON.stringify({ candidates: [{ finishReason: 'STOP', content: { parts: [] } }] }), 'empty text in response'],
+    [200, JSON.stringify({ candidates: [{ finishReason: 'STOP' }] }), 'empty text in response'],
+  ];
+  for (const [status, body, error] of cases) assert.deepEqual(L.parseGeminiResponse(status, body), { ok: false, error });
+});
+
+test('buildNarrativePrompt sends computed insights only', () => {
+  const p = L.buildNarrativePrompt([{ metric: 'awareness', text: 'Nimbus awareness is 69.8%' }], 'Nimbus');
+  assert.match(p, /Use only the numbers given/);
+  assert.match(p, /Nimbus awareness is 69.8%/);
+});
