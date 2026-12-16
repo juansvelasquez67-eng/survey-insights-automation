@@ -44,3 +44,23 @@ test('chart suggestions include a trend line when there are 3+ waves', () => {
   const s = L.suggestCharts(loadCsv(), 'Nimbus');
   assert.equal(s[0].type, 'line');
 });
+
+test('normalizeRows: a wave that Sheets turned into a Date becomes YYYY-MM again', () => {
+  // What getValues() returns after pasting "2026-08" into a cell
+  const rows = L.normalizeRows([
+    { wave: new Date(2026, 7, 1), brand: 'X', metric: 'awareness', pct: 40, base: 400 },
+    { wave: new Date(2026, 10, 1), brand: 'X', metric: 'Awareness ', pct: '41.5%', base: '400' },
+  ]);
+  assert.equal(rows[0].wave, '2026-08');
+  assert.equal(rows[1].wave, '2026-11');
+  assert.equal(rows[1].metric, 'awareness');
+  assert.equal(rows[1].pct, 41.5);
+  assert.equal(rows[1].base, 400);
+  assert.deepEqual(L.validateRows(rows), []);
+});
+
+test('normalizeRows: uses the formatter passed by Apps Script (spreadsheet time zone)', () => {
+  const rows = L.normalizeRows([{ wave: new Date(Date.UTC(2026, 8, 1)), brand: 'X', metric: 'awareness', pct: 1, base: 400 }],
+    d => d.toISOString().slice(0, 7));
+  assert.equal(rows[0].wave, '2026-09');
+});

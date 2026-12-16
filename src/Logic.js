@@ -14,17 +14,49 @@ var CONFIG = {
   significanceZ: 1.96,   // 95% two-sided
 };
 
-function normalizeRows(raw) {
+/**
+ * Turns raw sheet records into typed rows.
+ *
+ * Google Sheets auto-converts text like "2026-08" into a date when an export is
+ * pasted or imported, so getValues() returns a Date for the wave column. Dates are
+ * turned back into 'YYYY-MM' with formatDate (Apps Script passes a formatter that
+ * uses the spreadsheet time zone; the default uses the runtime's local time).
+ * pct also accepts "62.3%" strings.
+ */
+function normalizeRows(raw, formatDate) {
+  formatDate = formatDate || defaultFormatMonth;
   return raw.map(function (r, i) {
     return {
       row: i + 2, // sheet row (header is row 1)
-      wave: String(r.wave || '').trim(),
+      wave: normalizeWave(r.wave, formatDate),
       brand: String(r.brand || '').trim(),
       metric: String(r.metric || '').trim().toLowerCase(),
-      pct: r.pct === '' || r.pct === null || r.pct === undefined ? null : Number(r.pct),
-      base: r.base === '' || r.base === null || r.base === undefined ? null : Number(r.base),
+      pct: toNumber(r.pct),
+      base: toNumber(r.base),
     };
   });
+}
+
+function isDate(v) {
+  return Object.prototype.toString.call(v) === '[object Date]' && !isNaN(v.getTime());
+}
+
+function defaultFormatMonth(d) {
+  return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2);
+}
+
+function normalizeWave(v, formatDate) {
+  if (isDate(v)) return formatDate(v);
+  return String(v === null || v === undefined ? '' : v).trim();
+}
+
+function toNumber(v) {
+  if (v === '' || v === null || v === undefined) return null;
+  if (typeof v === 'string') {
+    v = v.replace(/%\s*$/, '').trim();
+    if (v === '') return null;
+  }
+  return Number(v);
 }
 
 /** Returns a list of issues: {row, severity: 'error'|'warning', field, message}. */

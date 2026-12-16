@@ -24,7 +24,11 @@ function readExport_() {
     header.forEach(function (h, i) { o[h] = v[i]; });
     return o;
   });
-  return { sheet: sh, header: header, rows: normalizeRows(raw) };
+  // Sheets turns "2026-08" into a Date on paste/import: format it back in the
+  // spreadsheet's own time zone so the month never shifts.
+  var tz = SpreadsheetApp.getActive().getSpreadsheetTimeZone();
+  var formatMonth = function (d) { return Utilities.formatDate(d, tz, 'yyyy-MM'); };
+  return { sheet: sh, header: header, rows: normalizeRows(raw, formatMonth) };
 }
 
 function writeTable_(name, header, rows) {
