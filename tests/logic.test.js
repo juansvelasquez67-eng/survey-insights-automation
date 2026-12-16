@@ -90,3 +90,39 @@ test('normalizeRows: uses the formatter passed by Apps Script (spreadsheet time 
     d => d.toISOString().slice(0, 7));
   assert.equal(rows[0].wave, '2026-09');
 });
+
+function twoWaves(extra) {
+  // +5 pts on n=1000 per wave: significant on raw bases (z ~ 2.3)
+  return L.normalizeRows([
+    { wave: '2026-10', brand: 'X', metric: 'awareness', pct: 40, base: 1000, ...extra },
+    { wave: '2026-11', brand: 'X', metric: 'awareness', pct: 45, base: 1000, ...extra },
+    { wave: '2026-11', brand: 'Y', metric: 'awareness', pct: 50, base: 1000 },
+  ]);
+}
+
+test('weighting: without effective_base the raw base is used', () => {
+  const [aw] = L.buildInsights(twoWaves({}), 'X');
+  assert.equal(aw.testBase, 'raw');
+  assert.equal(aw.significant, true);
+});
+
+test('weighting: a design effect of 2 (effective_base 500) turns the same change into noise', () => {
+  const [aw] = L.buildInsights(twoWaves({ effective_base: 500 }), 'X');
+  assert.equal(aw.testBase, 'effective');
+  assert.equal(aw.significant, false); // z ~ 1.6
+  assert.match(aw.text, /stable vs last wave \(\+5 pts, not significant\)/);
+});
+
+test('weighting: effective_base is validated', () => {
+  const rows = L.normalizeRows([
+    { wave: '2026-11', brand: 'X', metric: 'awareness', pct: 40, base: 400, effective_base: 450 },
+    { wave: '2026-11', brand: 'Y', metric: 'awareness', pct: 40, base: 400, effective_base: 80 },
+    { wave: '2026-11', brand: 'Z', metric: 'awareness', pct: 40, base: 400, effective_base: 'n/a' },
+  ]);
+  const msgs = L.validateRows(rows).map(i => i.severity + ' ' + i.message);
+  assert.deepEqual(msgs, [
+    'warning effective base above base (450 > 400)',
+    'warning low effective base (n_eff=80)',
+    'error effective base must be a positive number',
+  ]);
+});

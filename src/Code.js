@@ -62,10 +62,11 @@ function runAll() {
   var props = PropertiesService.getScriptProperties();
   var brand = props.getProperty('FOCUS_BRAND') || data.rows[0].brand;
   var insights = buildInsights(data.rows, brand);
-  writeTable_('Insights', ['metric', 'wave', 'value', 'rank', 'change_pts', 'significant', 'gap_vs_competitors', 'insight'],
+  writeTable_('Insights', ['metric', 'wave', 'value', 'rank', 'change_pts', 'significant', 'test_base', 'gap_vs_competitors', 'insight'],
     insights.map(function (i) {
       return [i.metric, i.wave, i.value, i.rank + '/' + i.of, i.change === undefined ? '' : i.change,
-        i.significant === undefined ? '' : i.significant, i.gapVsCompetitors, i.text];
+        i.significant === undefined ? '' : i.significant, i.testBase,
+        i.gapVsCompetitors === undefined ? '' : i.gapVsCompetitors, i.text];
     }));
   writeTable_('Charts', ['title', 'chart type', 'why'],
     suggestCharts(data.rows, brand).map(function (c) { return [c.title, c.type, c.why]; }));

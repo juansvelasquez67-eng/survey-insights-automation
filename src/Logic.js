@@ -3,8 +3,11 @@
  * brand-tracking survey export. Runs in Apps Script (global functions) and in Node
  * for unit tests (module.exports at the bottom).
  *
- * Input rows: { wave: 'YYYY-MM', brand, metric, pct, base }
+ * Input rows: { wave: 'YYYY-MM', brand, metric, pct, base, [effective_base] }
  *   metric in awareness | consideration | preference ; pct in 0-100 ; base = respondents
+ *   effective_base (optional) = weighted effective sample size, n / design effect.
+ *   When present it replaces base in significance tests, because weighting makes
+ *   a sample of 400 behave like a smaller one.
  */
 
 var CONFIG = {
@@ -33,6 +36,7 @@ function normalizeRows(raw, formatDate) {
       metric: String(r.metric || '').trim().toLowerCase(),
       pct: toNumber(r.pct),
       base: toNumber(r.base),
+      effectiveBase: toNumber(r.effective_base),
     };
   });
 }
@@ -73,6 +77,11 @@ function validateRows(rows, cfg) {
     else if (r.pct < 0 || r.pct > 100) add('error', 'pct', 'percentage out of 0-100: ' + r.pct);
     if (r.base === null || isNaN(r.base)) add('error', 'base', 'missing base size');
     else if (r.base < cfg.minBase) add('warning', 'base', 'low sample (n=' + r.base + ')');
+    if (r.effectiveBase !== null) {
+      if (isNaN(r.effectiveBase) || r.effectiveBase <= 0) add('error', 'effective_base', 'effective base must be a positive number');
+      else if (r.base !== null && r.effectiveBase > r.base) add('warning', 'effective_base', 'effective base above base (' + r.effectiveBase + ' > ' + r.base + ')');
+      else if (r.effectiveBase < cfg.minBase && !(r.base < cfg.minBase)) add('warning', 'effective_base', 'low effective base (n_eff=' + r.effectiveBase + ')');
+    }
     var key = [r.wave, r.brand, r.metric].join('|');
     if (seen[key]) add('error', 'row', 'duplicate of row ' + seen[key]);
     else seen[key] = r.row;
@@ -127,6 +136,11 @@ function isSignificant(p1, n1, p2, n2, z) {
   return Math.abs(a - b) / se >= (z || CONFIG.significanceZ);
 }
 
+/** Base used for significance: the weighted effective base when given, else n. */
+function testBase(r) {
+  return r.effectiveBase > 0 ? r.effectiveBase : r.base;
+}
+
 /**
  * Insights for a focus brand in the latest wave: change vs previous wave (with
  * significance) and gap vs the average of the other brands. Only clean rows are used.
@@ -147,16 +161,17 @@ function buildInsights(rows, focusBrand, cfg) {
     var others = clean.filter(function (r) { return r.wave === last && r.metric === m && r.brand !== focusBrand; });
     var avg = others.length ? others.reduce(function (s, r) { return s + r.pct; }, 0) / others.length : null;
     var rank = 1 + others.filter(function (r) { return r.pct > cur.pct; }).length;
-    var item = { metric: m, wave: last, value: cur.pct, rank: rank, of: others.length + 1 };
+    var item = { metric: m, wave: last, value: cur.pct, rank: rank, of: others.length + 1,
+      testBase: cur.effectiveBase > 0 ? 'effective' : 'raw' };
     if (before) {
       item.change = +(cur.pct - before.pct).toFixed(1);
-      item.significant = isSignificant(cur.pct, cur.base, before.pct, before.base);
+      item.significant = isSignificant(cur.pct, testBase(cur), before.pct, testBase(before));
     }
     var first = waves.length > 2 && (idx[waves[0] + '|' + focusBrand] || {})[m];
     if (first) {
       item.since = waves[0];
       item.changeSinceFirst = +(cur.pct - first.pct).toFixed(1);
-      item.trendSignificant = isSignificant(cur.pct, cur.base, first.pct, first.base);
+      item.trendSignificant = isSignificant(cur.pct, testBase(cur), first.pct, testBase(first));
     }
     if (avg !== null) item.gapVsCompetitors = +(cur.pct - avg).toFixed(1);
     item.text = describe(focusBrand, item);
