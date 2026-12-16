@@ -25,10 +25,36 @@ test('funnel rule: consideration above awareness is an error', () => {
   assert.ok(issues.some(i => i.severity === 'error' && /consideration above awareness/.test(i.message)));
 });
 
-test('significance: 5 pts on n=400 is significant, 2 pts is not', () => {
+test('significance: 5 pts on n=400 is NOT significant (z~1.43); 10 pts is (z~2.84)', () => {
   assert.equal(L.isSignificant(45, 400, 40, 400), false); // z ~ 1.43
-  assert.equal(L.isSignificant(50, 400, 40, 400), true);
-  assert.equal(L.isSignificant(42, 400, 40, 400), false);
+  assert.equal(L.isSignificant(50, 400, 40, 400), true);  // z ~ 2.84
+  assert.equal(L.isSignificant(42, 400, 40, 400), false); // z ~ 0.58
+});
+
+test('significance: the same 5 pts become significant with a large base', () => {
+  assert.equal(L.isSignificant(45, 2000, 40, 2000), true); // z ~ 3.2
+});
+
+test('significance: small bases need big gaps', () => {
+  assert.equal(L.isSignificant(60, 30, 40, 30), false); // z ~ 1.55
+  assert.equal(L.isSignificant(80, 30, 40, 30), true);  // z ~ 3.2
+});
+
+test('significance: unequal bases are limited by the smaller one', () => {
+  assert.equal(L.isSignificant(45, 2000, 40, 100), false); // z ~ 0.98
+});
+
+test('significance: 0% and 100% edges do not divide by zero', () => {
+  assert.equal(L.isSignificant(0, 400, 0, 400), false);
+  assert.equal(L.isSignificant(100, 400, 100, 400), false);
+  assert.equal(L.isSignificant(100, 400, 0, 400), true);
+  assert.equal(L.isSignificant(3, 400, 0, 400), true); // z ~ 3.5
+});
+
+test('significance: missing or zero base never claims a change', () => {
+  assert.equal(L.isSignificant(60, 0, 40, 400), false);
+  assert.equal(L.isSignificant(60, null, 40, 400), false);
+  assert.equal(L.isSignificant(NaN, 400, 40, 400), false);
 });
 
 test('insights for the focus brand skip rows with errors and explain the change', () => {

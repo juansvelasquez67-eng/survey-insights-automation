@@ -113,8 +113,13 @@ function uniqueSorted(arr) {
   return arr.filter(function (v, i) { return v && arr.indexOf(v) === i; }).sort();
 }
 
-/** Two-proportion z-test between two waves. */
+/**
+ * Two-proportion z-test between two waves (pct in 0-100, n = respondents).
+ * Assumes independent samples (a fresh sample each wave, as in most trackers).
+ * Returns false when a base is missing or not positive: no base, no claim.
+ */
 function isSignificant(p1, n1, p2, n2, z) {
+  if (!(n1 > 0) || !(n2 > 0) || isNaN(p1) || isNaN(p2) || p1 === null || p2 === null) return false;
   var a = p1 / 100, b = p2 / 100;
   var pooled = (a * n1 + b * n2) / (n1 + n2);
   var se = Math.sqrt(pooled * (1 - pooled) * (1 / n1 + 1 / n2));
