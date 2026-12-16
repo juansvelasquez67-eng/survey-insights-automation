@@ -274,7 +274,7 @@ function buildNarrativePrompt(insights, brand) {
  */
 function parseGeminiResponse(status, body) {
   var json;
-  try { json = JSON.parse(body); } catch (e) { json = null; }
+  try { json = JSON.parse(body); } catch { json = null; }
   if (status !== 200) {
     var detail = json && json.error && json.error.message ? ': ' + json.error.message : '';
     return { ok: false, error: 'HTTP ' + status + detail };
@@ -295,8 +295,10 @@ function parseGeminiResponse(status, body) {
   return { ok: true, text: text };
 }
 
+// Node (tests) only. The cast keeps TypeScript's checker from treating this
+// file as a CommonJS module: in Apps Script it is a global script.
 if (typeof module !== 'undefined') {
-  module.exports = { CONFIG: CONFIG, normalizeRows: normalizeRows, validateRows: validateRows,
+  /** @type {any} */ (module).exports = { CONFIG: CONFIG, normalizeRows: normalizeRows, validateRows: validateRows,
     buildInsights: buildInsights, isSignificant: isSignificant, suggestCharts: suggestCharts, firstChartData: firstChartData,
     cellNotes: cellNotes, buildNarrativePrompt: buildNarrativePrompt, parseGeminiResponse: parseGeminiResponse };
 }

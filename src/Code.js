@@ -118,6 +118,7 @@ var GEMINI_RETRIES = 2; // extra attempts on 429 / 5xx, with backoff
  */
 function narrate_(insights, brand, key, model) {
   var url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent';
+  /** @type {GoogleAppsScript.URL_Fetch.URLFetchRequestOptions} */
   var options = {
     method: 'post', contentType: 'application/json', muteHttpExceptions: true,
     headers: { 'x-goog-api-key': key },

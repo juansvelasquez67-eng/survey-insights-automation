@@ -44,7 +44,7 @@ class FakeChartBuilder {
   constructor(sheet) { this.sheet = sheet; this.spec = { ranges: [], options: {} }; }
   setChartType(t) { this.spec.type = t; return this; }
   addRange(r) { this.spec.ranges.push({ sheet: r.sheet.name, row: r.row, col: r.col, nRows: r.nRows, nCols: r.nCols }); return this; }
-  setPosition(row, col, ox, oy) { this.spec.position = { row, col }; return this; }
+  setPosition(row, col) { this.spec.position = { row, col }; return this; }
   setOption(k, v) { this.spec.options[k] = v; return this; }
   setNumHeaders(n) { this.spec.numHeaders = n; return this; }
   build() { return { spec: this.spec }; }
@@ -73,7 +73,7 @@ class FakeSpreadsheet {
   getSheetByName(n) { return this.sheets.find(s => s.name === n) || null; }
   insertSheet(n) { const s = new FakeSheet(n); this.sheets.push(s); return s; }
   getSpreadsheetTimeZone() { return this.timeZone; }
-  toast(msg, title) { this.toasts.push(msg); }
+  toast(msg) { this.toasts.push(msg); }
 }
 
 /** What Google Sheets does to a pasted CSV cell: numbers become numbers, YYYY-MM becomes a Date. */

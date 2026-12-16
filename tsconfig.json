@@ -1,0 +1,15 @@
+{
+  // Type-checks the Apps Script sources against @types/google-apps-script
+  // (no build step: files are pushed as-is). Both files are global scripts,
+  // like in Apps Script, so Code.js sees the functions of Logic.js.
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "strict": false,
+    "target": "ES2019",
+    "lib": ["ES2019"],
+    "types": ["google-apps-script"]
+  },
+  "files": ["src/Logic.js", "src/Code.js", "types/node-export.d.ts"]
+}
