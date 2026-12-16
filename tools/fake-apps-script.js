@@ -30,9 +30,14 @@ class FakeRange {
     if (values.length !== this.nRows || values.some(v => v.length !== this.nCols)) {
       throw new Error(`setValues: data is ${values.length}x${values[0] && values[0].length}, range is ${this.nRows}x${this.nCols}`);
     }
-    this.forEachCell((R, C, r, c) => this.sheet.set(R, C, values[r][c]));
+    // like Sheets: strings are parsed as typed input unless the cell is plain text ('@')
+    this.forEachCell((R, C, r, c) => {
+      const v = values[r][c];
+      this.sheet.set(R, C, typeof v === 'string' && this.sheet.style(R, C).numberFormat !== '@' ? sheetsAutoConvert(v, this.sheet.timeZone) : v);
+    });
     return this;
   }
+  setNumberFormat(f) { this.forEachCell((R, C) => this.sheet.style(R, C).numberFormat = f); return this; }
   setValue(v) { return this.setValues([[v]]); }
   setBackground(color) { this.forEachCell((R, C) => this.sheet.style(R, C).background = color); return this; }
   setNote(note) { this.forEachCell((R, C) => this.sheet.style(R, C).note = note); return this; }
@@ -51,7 +56,7 @@ class FakeChartBuilder {
 }
 
 class FakeSheet {
-  constructor(name) { this.name = name; this.cells = []; this.styles = {}; this.charts = []; }
+  constructor(name, timeZone) { this.name = name; this.timeZone = timeZone; this.cells = []; this.styles = {}; this.charts = []; }
   getName() { return this.name; }
   get(r, c) { const row = this.cells[r - 1]; return row && row[c - 1] !== undefined ? row[c - 1] : ''; }
   set(r, c, v) { while (this.cells.length < r) this.cells.push([]); this.cells[r - 1][c - 1] = v; }
@@ -71,16 +76,23 @@ class FakeSheet {
 class FakeSpreadsheet {
   constructor(timeZone) { this.timeZone = timeZone; this.sheets = []; this.toasts = []; }
   getSheetByName(n) { return this.sheets.find(s => s.name === n) || null; }
-  insertSheet(n) { const s = new FakeSheet(n); this.sheets.push(s); return s; }
+  insertSheet(n) { const s = new FakeSheet(n, this.timeZone); this.sheets.push(s); return s; }
   getSpreadsheetTimeZone() { return this.timeZone; }
   toast(msg) { this.toasts.push(msg); }
 }
 
-/** What Google Sheets does to a pasted CSV cell: numbers become numbers, YYYY-MM becomes a Date. */
+/**
+ * What Google Sheets does to typed/pasted text (en_US locale): numbers become
+ * numbers, YYYY-MM and M/D become Dates, and a leading = + - starts a formula
+ * (plain prose after it is a parse error).
+ */
 function sheetsAutoConvert(text, timeZone) {
   if (text === '') return '';
   const m = /^(\d{4})-(\d{2})$/.exec(text);
   if (m) return midnightIn(timeZone, +m[1], +m[2] - 1, 1);
+  const md = /^(\d{1,2})\/(\d{1,2})$/.exec(text);
+  if (md && +md[1] >= 1 && +md[1] <= 12) return midnightIn(timeZone, new Date().getFullYear(), +md[1] - 1, +md[2]);
+  if (/^[=+-]/.test(text) && !/^[+-]?\d+(\.\d+)?$/.test(text)) return '#ERROR!';
   if (/^-?\d+(\.\d+)?$/.test(text)) return Number(text);
   return text;
 }

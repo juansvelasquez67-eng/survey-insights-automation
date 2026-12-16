@@ -35,6 +35,7 @@ test('runAll writes Issues, Insights, Charts and a skipped Summary without an AP
   const ins = table(app.ss.getSheetByName('Insights'));
   assert.deepEqual(ins[0], ['metric', 'wave', 'value', 'rank', 'change_pts', 'significant', 'test_base', 'gap_vs_competitors', 'insight']);
   assert.equal(ins.length, 4);
+  assert.deepEqual(ins[1].slice(0, 4), ['awareness', '2026-11', 69.8, '2/4'], 'wave and rank stay text, not dates');
   assert.match(ins[1][8], /stable vs last wave \(\+3\.3 pts, not significant\); up 7\.5 pts since 2026-08 \(significant trend\)/);
   assert.equal(table(app.ss.getSheetByName('Charts'))[1][1], 'line');
   assert.deepEqual(table(app.ss.getSheetByName('Summary'))[1][0], 'skipped');

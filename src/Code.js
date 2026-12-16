@@ -32,12 +32,22 @@ function readExport_() {
   return { sheet: sh, header: header, rows: normalizeRows(raw, formatMonth) };
 }
 
-function writeTable_(name, header, rows) {
+/**
+ * Rewrites a tab with a header and rows. Columns listed in textCols are set to
+ * plain text ('@') first: setValues parses strings like typed input, so
+ * "2026-11" would become a date, "2/4" a date and "- bullet" a formula error.
+ */
+function writeTable_(name, header, rows, textCols) {
   var ss = SpreadsheetApp.getActive();
   var sh = ss.getSheetByName(name) || ss.insertSheet(name);
   sh.clear();
   sh.getRange(1, 1, 1, header.length).setValues([header]).setFontWeight('bold');
-  if (rows.length) sh.getRange(2, 1, rows.length, header.length).setValues(rows);
+  if (rows.length) {
+    (textCols || []).forEach(function (h) {
+      sh.getRange(2, header.indexOf(h) + 1, rows.length, 1).setNumberFormat('@');
+    });
+    sh.getRange(2, 1, rows.length, header.length).setValues(rows);
+  }
   sh.autoResizeColumns(1, header.length);
   return sh;
 }
@@ -70,10 +80,10 @@ function runAll() {
       return [i.metric, i.wave, i.value, i.rank + '/' + i.of, i.change === undefined ? '' : i.change,
         i.significant === undefined ? '' : i.significant, i.testBase,
         i.gapVsCompetitors === undefined ? '' : i.gapVsCompetitors, i.text];
-    }));
+    }), ['wave', 'rank', 'insight']);
   var suggestions = suggestCharts(data.rows, brand);
   var chartSheet = writeTable_('Charts', ['title', 'chart type', 'why'],
-    suggestions.map(function (c) { return [c.title, c.type, c.why]; }));
+    suggestions.map(function (c) { return [c.title, c.type, c.why]; }), ['title', 'chart type', 'why']);
   buildFirstChart_(chartSheet, suggestions.length + 3, firstChartData(data.rows, brand));
   var key = props.getProperty('GEMINI_API_KEY');
   var summary = key
@@ -81,7 +91,7 @@ function runAll() {
     : { ok: false, skipped: true, error: 'skipped: set the GEMINI_API_KEY script property to enable' };
   // always rewrite Summary so an old narrative never sits next to new numbers
   writeTable_('Summary', ['status', 'executive summary'],
-    [[summary.ok ? 'ok' : (summary.skipped ? 'skipped' : 'error'), summary.ok ? summary.text : summary.error]]);
+    [[summary.ok ? 'ok' : (summary.skipped ? 'skipped' : 'error'), summary.ok ? summary.text : summary.error]], ['status', 'executive summary']);
   var errors = issues.filter(function (i) { return i.severity === 'error'; }).length;
   SpreadsheetApp.getActive().toast(errors + ' errors, ' + (issues.length - errors) + ' warnings, ' +
     insights.length + ' insights' + (summary.ok || summary.skipped ? '' : ', AI summary failed (see Summary)') + ' in ' + ((Date.now() - started) / 1000).toFixed(1) + ' s', 'Survey tools', 8);
@@ -97,6 +107,7 @@ function buildFirstChart_(sh, startRow, chart) {
   if (chart.table.length < 2) return;
   var width = chart.table[0].length;
   sh.getRange(startRow - 1, 1).setValue('Chart data: ' + chart.title).setFontWeight('bold');
+  sh.getRange(startRow + 1, 1, chart.table.length - 1, 1).setNumberFormat('@'); // waves / brands stay labels
   var range = sh.getRange(startRow, 1, chart.table.length, width).setValues(chart.table);
   sh.insertChart(sh.newChart()
     .setChartType(chart.type === 'line' ? Charts.ChartType.LINE : Charts.ChartType.COLUMN)
