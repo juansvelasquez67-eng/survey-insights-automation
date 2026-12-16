@@ -12,7 +12,8 @@
     "typecheck": "tsc -p .",
     "check": "npm run lint && npm run typecheck && npm test",
     "login": "clasp login",
-    "push": "clasp push"
+    "push": "clasp push",
+    "preview": "node scripts/render-preview.js --png"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
