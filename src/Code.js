@@ -71,8 +71,10 @@ function runAll() {
         i.significant === undefined ? '' : i.significant, i.testBase,
         i.gapVsCompetitors === undefined ? '' : i.gapVsCompetitors, i.text];
     }));
-  writeTable_('Charts', ['title', 'chart type', 'why'],
-    suggestCharts(data.rows, brand).map(function (c) { return [c.title, c.type, c.why]; }));
+  var suggestions = suggestCharts(data.rows, brand);
+  var chartSheet = writeTable_('Charts', ['title', 'chart type', 'why'],
+    suggestions.map(function (c) { return [c.title, c.type, c.why]; }));
+  buildFirstChart_(chartSheet, suggestions.length + 3, firstChartData(data.rows, brand));
   var key = props.getProperty('GEMINI_API_KEY');
   var summary = key
     ? narrate_(insights, brand, key, props.getProperty('GEMINI_MODEL') || DEFAULT_GEMINI_MODEL)
@@ -83,6 +85,27 @@ function runAll() {
   var errors = issues.filter(function (i) { return i.severity === 'error'; }).length;
   SpreadsheetApp.getActive().toast(errors + ' errors, ' + (issues.length - errors) + ' warnings, ' +
     insights.length + ' insights' + (summary.ok || summary.skipped ? '' : ', AI summary failed (see Summary)') + ' in ' + ((Date.now() - started) / 1000).toFixed(1) + ' s', 'Survey tools', 8);
+}
+
+/**
+ * Writes the data for the first suggestion under the suggestions table and
+ * inserts a real chart next to it. Old charts are removed first so re-runs
+ * do not stack copies.
+ */
+function buildFirstChart_(sh, startRow, chart) {
+  sh.getCharts().forEach(function (c) { sh.removeChart(c); });
+  if (chart.table.length < 2) return;
+  var width = chart.table[0].length;
+  sh.getRange(startRow - 1, 1).setValue('Chart data: ' + chart.title).setFontWeight('bold');
+  var range = sh.getRange(startRow, 1, chart.table.length, width).setValues(chart.table);
+  sh.insertChart(sh.newChart()
+    .setChartType(chart.type === 'line' ? Charts.ChartType.LINE : Charts.ChartType.COLUMN)
+    .addRange(range)
+    .setNumHeaders(1)
+    .setOption('title', chart.title)
+    .setOption('vAxis', { title: '%', minValue: 0 })
+    .setPosition(startRow - 1, width + 2, 0, 0)
+    .build());
 }
 
 var DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';

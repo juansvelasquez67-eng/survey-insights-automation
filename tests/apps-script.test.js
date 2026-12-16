@@ -132,3 +132,16 @@ test('integration output matches the pure logic on the same data', () => {
   const pure = L.validateRows(L.normalizeRows(lines.map(l => Object.fromEntries(l.split(',').map((v, i) => [keys[i], v])))));
   assert.deepEqual(JSON.parse(JSON.stringify(issues)), pure);
 });
+
+test('Charts tab gets the trend data and one real line chart, also after re-runs', () => {
+  const app = createAppsScript({ csv: CSV, properties: { FOCUS_BRAND: 'Nimbus' } });
+  app.run('runAll');
+  app.run('runAll');
+  const sh = app.ss.getSheetByName('Charts');
+  assert.equal(sh.getCharts().length, 1);
+  const { spec } = sh.getCharts()[0];
+  assert.equal(spec.type, 'LINE');
+  assert.equal(spec.numHeaders, 1);
+  assert.deepEqual(spec.ranges, [{ sheet: 'Charts', row: 6, col: 1, nRows: 5, nCols: 4 }]);
+  assert.deepEqual(sh.getRange(6, 1, 2, 4).getValues(), [['wave', 'awareness', 'consideration', 'preference'], ['2026-08', 62.3, 38.7, 21.8]]);
+});

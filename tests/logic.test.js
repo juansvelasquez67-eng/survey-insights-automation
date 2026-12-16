@@ -169,3 +169,24 @@ test('buildNarrativePrompt sends computed insights only', () => {
   assert.match(p, /Use only the numbers given/);
   assert.match(p, /Nimbus awareness is 69.8%/);
 });
+
+test('firstChartData: 3+ waves give a trend table for the focus brand, error rows left blank', () => {
+  const c = L.firstChartData(loadCsv(), 'Nimbus');
+  assert.equal(c.type, 'line');
+  assert.deepEqual(c.table[0], ['wave', 'awareness', 'consideration', 'preference']);
+  assert.deepEqual(c.table.map(r => r[0]), ['wave', '2026-08', '2026-09', '2026-10', '2026-11']);
+  assert.deepEqual(c.table[1], ['2026-08', 62.3, 38.7, 21.8]);
+  assert.equal(c.table[4][1], 69.8);
+});
+
+test('firstChartData: with 2 waves it falls back to the funnel by brand', () => {
+  const rows = L.normalizeRows([
+    { wave: '2026-10', brand: 'X', metric: 'awareness', pct: 40, base: 400 },
+    { wave: '2026-11', brand: 'X', metric: 'awareness', pct: 45, base: 400 },
+    { wave: '2026-11', brand: 'Y', metric: 'awareness', pct: 50, base: 400 },
+    { wave: '2026-11', brand: 'Y', metric: 'consideration', pct: 20, base: 400 },
+  ]);
+  const c = L.firstChartData(rows, 'X');
+  assert.equal(c.type, 'column');
+  assert.deepEqual(c.table, [['brand', 'awareness', 'consideration', 'preference'], ['X', 45, '', ''], ['Y', 50, 20, '']]);
+});

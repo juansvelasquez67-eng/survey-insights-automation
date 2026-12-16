@@ -212,6 +212,34 @@ function suggestCharts(rows, focusBrand) {
 }
 
 /**
+ * Data table for the first chart suggestion, built from clean rows only:
+ * 3+ waves -> line chart of the focus brand by metric over time;
+ * otherwise -> column chart of the funnel by brand in the latest wave.
+ * Returns {type: 'line'|'column', title, table: [[header...], [row...]...]}.
+ */
+function firstChartData(rows, focusBrand, cfg) {
+  cfg = cfg || CONFIG;
+  var bad = {};
+  validateRows(rows, cfg).forEach(function (i) { if (i.severity === 'error') bad[i.row] = true; });
+  var clean = rows.filter(function (r) { return !bad[r.row]; });
+  var idx = indexRows(clean);
+  var waves = uniqueSorted(clean.map(function (r) { return r.wave; }));
+  var cell = function (k, m) { var r = (idx[k] || {})[m]; return r ? r.pct : ''; };
+  var header = ['wave'].concat(cfg.metrics);
+  if (waves.length >= 3) {
+    return { type: 'line', title: focusBrand + ' trend by metric (%)', table: [header].concat(waves.map(function (w) {
+      return [w].concat(cfg.metrics.map(function (m) { return cell(w + '|' + focusBrand, m); }));
+    })) };
+  }
+  var last = waves[waves.length - 1];
+  var brands = uniqueSorted(clean.filter(function (r) { return r.wave === last; }).map(function (r) { return r.brand; }));
+  header[0] = 'brand';
+  return { type: 'column', title: focusBrand + ' funnel vs competitors, ' + last + ' (%)', table: [header].concat(brands.map(function (b) {
+    return [b].concat(cfg.metrics.map(function (m) { return cell(last + '|' + b, m); }));
+  })) };
+}
+
+/**
  * Groups issues by sheet cell so a cell with two problems keeps both messages
  * (a sheet note holds one text) and is colored by its worst severity.
  * Returns [{row, field, severity, note}] in row order.
@@ -269,6 +297,6 @@ function parseGeminiResponse(status, body) {
 
 if (typeof module !== 'undefined') {
   module.exports = { CONFIG: CONFIG, normalizeRows: normalizeRows, validateRows: validateRows,
-    buildInsights: buildInsights, isSignificant: isSignificant, suggestCharts: suggestCharts,
+    buildInsights: buildInsights, isSignificant: isSignificant, suggestCharts: suggestCharts, firstChartData: firstChartData,
     cellNotes: cellNotes, buildNarrativePrompt: buildNarrativePrompt, parseGeminiResponse: parseGeminiResponse };
 }

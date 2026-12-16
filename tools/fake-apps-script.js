@@ -33,6 +33,7 @@ class FakeRange {
     this.forEachCell((R, C, r, c) => this.sheet.set(R, C, values[r][c]));
     return this;
   }
+  setValue(v) { return this.setValues([[v]]); }
   setBackground(color) { this.forEachCell((R, C) => this.sheet.style(R, C).background = color); return this; }
   setNote(note) { this.forEachCell((R, C) => this.sheet.style(R, C).note = note); return this; }
   clearNote() { return this.setNote(''); }
