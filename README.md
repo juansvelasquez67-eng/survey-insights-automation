@@ -93,3 +93,5 @@ CI runs lint, typecheck and tests on Node 20 and 22.
 ## About
 
 Built by Juan Sebastián Velásquez, data analyst automating reporting and insight workflows with Apps Script, Python and LLMs. MIT license.
+
+Built with Claude Code as a pair programmer: I set the requirements, business rules and acceptance tests, and reviewed every change.
